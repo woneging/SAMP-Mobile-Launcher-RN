@@ -201,7 +201,7 @@ export const nameFileRecursion = (): AppThunk => async (dispatch, state) => {
   const cacheMode = state().distribution.cacheMode || [];
   const gpuSystem = state().app.gpu;
   const modeType = state().settings.modeType;
-  let needDownload =;
+  let needDownload =[];
 
   for await (const cache of cacheMode) {
     const { path, name, gpu: gpuCache } = cache;
