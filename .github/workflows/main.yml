@@ -32,7 +32,7 @@ jobs:
 
       - name: Install Dependencies with Yarn
         run: |
-          rm -f yarn.lock
+          yarn upgrade react-native-gpu-info@github:penteleichuk/react-native-gpu-info --ignore-engines
           yarn install --ignore-engines
 
       - name: Grant execute permission for gradlew
