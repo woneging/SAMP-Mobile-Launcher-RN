@@ -31,13 +31,17 @@ jobs:
           fi
 
       - name: Install Dependencies with Yarn
-        run: yarn install --ignore-engines
+        run: |
+          rm -f yarn.lock
+          yarn install --ignore-engines
 
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
 
       - name: Build Debug APK
-        run: cd android && ./gradlew assembleDebug
+        run: |
+          cd android
+          ./gradlew assembleDebug --max-workers=1 --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
