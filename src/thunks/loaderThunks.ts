@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StackActions } from '@react-navigation/native';
 import RNFS from 'react-native-fs';
+import { unzip } from 'react-native-zip-archive';
 import {
   CacheType,
   setCacheReject,
@@ -24,7 +25,7 @@ import {
 export const compareFileRecursion =
   ({ caches }: { caches: CacheType[] }): AppThunk =>
   async (dispatch, state) => {
-    const filesContinue = state().distribution.filesContinue;
+    const filesContinue = state().distribution.filesContinue || [];
     const gpuSystem = state().app.gpu;
     const modeType = state().settings.modeType;
     const { freeSpace } = await RNFS.getFSInfo();
@@ -38,9 +39,18 @@ export const compareFileRecursion =
       needDownloadsCacheBytes,
     ] = [[] as CacheType[], 0, 0, 0, 0, 0];
 
+    const isSuccessDownload = await AsyncStorage.getItem('isSuccessDownload');
+
     for await (const cache of caches) {
       const { path, bytes, name, gpu: gpuCache } = cache;
       const bytesValid = bytes.length > 1 ? bytes[modeType] : bytes[0];
+
+      if (name.endsWith('.zip') && isSuccessDownload === 'true') {
+        downloadsCacheBytes += bytesValid;
+        successCount++;
+        distributionCacheBytes += bytesValid;
+        continue;
+      }
 
       const isValidCache = await FileValidate.isValidCache({
         gpuCache,
@@ -62,8 +72,6 @@ export const compareFileRecursion =
         distributionCacheBytes += bytesValid;
       }
     }
-
-    const isSuccessDownload = await AsyncStorage.getItem('isSuccessDownload');
 
     dispatch(
       setCompare({
@@ -109,6 +117,10 @@ export const fetchStartDownload = (): AppThunk => async (dispatch, state) => {
     const urlValid =
       bytes.length > 1 && modeType > 0 ? cdnCache + '_snow' : cdnCache;
 
+    const downloadUrl = toFile
+      ? `${urlValid}/${toFile}/${toName}`
+      : `${urlValid}/${toName}`;
+
     try {
       dispatch(
         setDownloadLoader({
@@ -123,7 +135,7 @@ export const fetchStartDownload = (): AppThunk => async (dispatch, state) => {
       );
 
       const res = await FileDownload.download({
-        fromUrl: `${urlValid}/${toFile}/${toName}`,
+        fromUrl: downloadUrl,
         toFile,
         toName,
         progress: ({ bytesWritten }: DownloadProgressType) => {
@@ -139,6 +151,17 @@ export const fetchStartDownload = (): AppThunk => async (dispatch, state) => {
       });
 
       if (res.statusCode === 200) {
+        if (toName.endsWith('.zip')) {
+          const baseDir = RNFS.ExternalDirectoryPath;
+          const zipFullPath = toFile
+            ? `${baseDir}/${toFile}/${toName}`
+            : `${baseDir}/${toName}`;
+          const targetDir = toFile ? `${baseDir}/${toFile}` : baseDir;
+
+          await unzip(zipFullPath, targetDir);
+          await RNFS.unlink(zipFullPath).catch(() => {});
+        }
+
         numberOfDownloads++;
         downloadBytes += bytesValid;
 
@@ -175,10 +198,10 @@ export const fetchStartDownload = (): AppThunk => async (dispatch, state) => {
 };
 
 export const nameFileRecursion = (): AppThunk => async (dispatch, state) => {
-  const cacheMode = state().distribution.cacheMode;
+  const cacheMode = state().distribution.cacheMode || [];
   const gpuSystem = state().app.gpu;
   const modeType = state().settings.modeType;
-  let needDownload = [0, 0];
+  let needDownload =;
 
   for await (const cache of cacheMode) {
     const { path, name, gpu: gpuCache } = cache;
