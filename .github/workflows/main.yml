@@ -43,12 +43,22 @@ jobs:
           '
           yarn install --ignore-engines
 
+      - name: Force Stable zip4j Version
+        run: |
+          cat << 'EOF' >> android/build.gradle
+          subprojects {
+              configurations.all {
+                  resolutionStrategy.force 'net.lingala.zip4j:zip4j:2.11.5'
+              }
+          }
+          EOF
+
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
 
       - name: Build Debug APK
         env:
-          GRADLE_OPTS: "-Xmx4096m -Xss4m -Dorg.gradle.jvmargs=-Xmx4096m -Xss4m"
+          GRADLE_OPTS: "-Xmx4096m -Xss4m"
         run: |
           cd android
           ./gradlew assembleDebug --max-workers=1 --no-daemon
