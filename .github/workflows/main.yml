@@ -30,9 +30,17 @@ jobs:
             cp .env.example .env
           fi
 
-      - name: Install Dependencies with Yarn
+      - name: Fix gpu-info and Install Dependencies
         run: |
-          yarn upgrade react-native-gpu-info@github:penteleichuk/react-native-gpu-info --ignore-engines
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            pkg.dependencies["react-native-gpu-info"] = "github:penteleichuk/react-native-gpu-info";
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2));
+            let lock = fs.readFileSync("yarn.lock", "utf8");
+            lock = lock.replace(/"react-native-gpu-info@[^"]*":[\s\S]*?(?=\n\n|\n")/, "");
+            fs.writeFileSync("yarn.lock", lock);
+          '
           yarn install --ignore-engines
 
       - name: Grant execute permission for gradlew
